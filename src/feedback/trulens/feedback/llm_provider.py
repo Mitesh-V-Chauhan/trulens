@@ -156,6 +156,32 @@ def _mean_graded_score(scores: Iterable[float]) -> float:
     return float(np.mean(graded))
 
 
+# A quoted or bracketed span, or a danda that ends a sentence. A verse number
+# such as `॥ १२ ॥` belongs to the verse before it.
+_QUOTE_OR_DANDA = re.compile(
+    r"“[^”]*”|‘[^’]*’|\"[^\"]*\"|\([^)]*\)|।+|॥(?:\s*\d+\s*॥)?"
+)
+
+
+def _split_sentences(statement: str) -> List[str]:
+    """Split a statement into sentences for groundedness.
+
+    Punkt does not end a sentence at the danda (`।`, `॥`) of Hindi, Bengali and
+    other Indian languages, so each Punkt sentence is also split after a danda.
+    A danda inside quotes or brackets does not end the sentence around it.
+    """
+    sentences = []
+    for sentence in sent_tokenize(statement):
+        start = 0
+        for match in _QUOTE_OR_DANDA.finditer(sentence):
+            if match.group()[0] in "।॥":
+                sentences.append(sentence[start : match.end()].strip())
+                start = match.end()
+        if rest := sentence[start:].strip():
+            sentences.append(rest)
+    return sentences
+
+
 _LIST_MARKER = re.compile(r"^\s*\d+[\.)]?\s*$")
 
 
@@ -3618,7 +3644,7 @@ class LLMProvider(core_provider.Provider):
 
         if use_sent_tokenize:
             nltk.download("punkt_tab", quiet=True)
-            hypotheses = sent_tokenize(statement)
+            hypotheses = _split_sentences(statement)
         else:
             llm_messages = [
                 {
@@ -3818,7 +3844,7 @@ class LLMProvider(core_provider.Provider):
         assert self.endpoint is not None, "Endpoint is not set."
         if use_sent_tokenize:
             nltk.download("punkt_tab", quiet=True)
-            hypotheses = sent_tokenize(statement)
+            hypotheses = _split_sentences(statement)
         else:
             llm_messages = [
                 {
