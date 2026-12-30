@@ -156,11 +156,9 @@ def _mean_graded_score(scores: Iterable[float]) -> float:
     return float(np.mean(graded))
 
 
-# A quoted or bracketed span, or a danda that ends a sentence. A verse number
-# such as `॥ १२ ॥` belongs to the verse before it.
-_QUOTE_OR_DANDA = re.compile(
-    r"“[^”]*”|‘[^’]*’|\"[^\"]*\"|\([^)]*\)|।+|॥(?:\s*\d+\s*॥)?"
-)
+_CLOSERS = {"(": ")", "[": "]", "“": "”", "‘": "’", '"': '"'}
+# Keep the verse number in "॥ १२ ॥" with the preceding verse.
+_DANDA_OR_DELIMITER = re.compile(r'[()\[\]“”‘’"]|।+|॥(?:\s*\d+\s*॥)?')
 
 
 def _split_sentences(statement: str) -> List[str]:
@@ -172,11 +170,23 @@ def _split_sentences(statement: str) -> List[str]:
     """
     sentences = []
     for sentence in sent_tokenize(statement):
+        ends = []
+        pending = []
+        for match in _DANDA_OR_DELIMITER.finditer(sentence):
+            char = match.group()[0]
+            if char in "।॥":
+                ends.append(match.end())
+            elif pending and char == pending[-1][0]:
+                # Only a closed span suppresses its sentence boundaries.
+                _, count = pending.pop()
+                del ends[count:]
+            elif char in _CLOSERS:
+                pending.append((_CLOSERS[char], len(ends)))
+
         start = 0
-        for match in _QUOTE_OR_DANDA.finditer(sentence):
-            if match.group()[0] in "।॥":
-                sentences.append(sentence[start : match.end()].strip())
-                start = match.end()
+        for end in ends:
+            sentences.append(sentence[start:end].strip())
+            start = end
         if rest := sentence[start:].strip():
             sentences.append(rest)
     return sentences

@@ -32,6 +32,21 @@ def punkt_keeps_text_whole(monkeypatch):
     ("statement", "expected"),
     [
         pytest.param(
+            "(एक (दो) तीन। चार) पाँच। छह।",
+            ["(एक (दो) तीन। चार) पाँच।", "छह।"],
+            id="nested parentheses",
+        ),
+        pytest.param(
+            "[एक। दो] तीन। चार।",
+            ["[एक। दो] तीन।", "चार।"],
+            id="square brackets",
+        ),
+        pytest.param(
+            "(एक। दो।",
+            ["(एक।", "दो।"],
+            id="unclosed parenthesis",
+        ),
+        pytest.param(
             "दिल्ली भारत की राजधानी है। मुंबई सबसे बड़ा शहर है।",
             ["दिल्ली भारत की राजधानी है।", "मुंबई सबसे बड़ा शहर है।"],
             id="Hindi",
